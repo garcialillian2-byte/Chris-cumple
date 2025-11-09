@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>🎂 Aventura de Cumpleaños de Chris</title>
+    <script crossorigin src="https://unpkg.com/react@18.2.0/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone@7.23.5/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            -webkit-user-select: none;
+            user-select: none;
+            touch-action: none;
+        }
+        #root {
+            width: 100vw;
+            height: 100vh;
+        }
+        * {
+            -webkit-tap-highlight-color: transparent;
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    
+    <script type="text/babel">
+        const { useState, useEffect, useRef } = React;
+
+        const ChrisBirthdayGame = () => {
+          const [gameState, setGameState] = useState('intro');
+          const [currentLevel, setCurrentLevel] = useState(1);
+          const [candiesCollected, setCandiesCollected] = useState(0);
+          const [showQuestion, setShowQuestion] = useState(false);
+          const [currentCandy, setCurrentCandy] = useState(null);
+          const [answeredCandies, setAnsweredCandies] = useState([]);
+          const [showFeedback, setShowFeedback] = useState(false);
+          const [feedbackMessage, setFeedbackMessage] = useState('');
+          const [chrisPosition, setChrisPosition] = useState(10);
+          const [isMusicPlaying, setIsMusicPlaying] = useState(false);
+          const audioRef = useRef(null);
+          const touchStartX = useRef(0);
+
+          const questions = {
+            1: [
+              { q: "¿En qué año fue fundada Roma según la leyenda?", a: ["753 a.C.", "509 a.C.", "27 a.C.", "476 d.C."], correct: 0, topic: "Historia" },
+              { q: "¿Cuál es el océano más grande de la Tierra?", a: ["Atlántico", "Índico", "Ártico", "Pacífico"], correct: 3, topic: "Ciencia" },
+              { q: "¿Quién dirigió 'El Padrino'?", a: ["Martin Scorsese", "Francis Ford Coppola", "Steven Spielberg", "Ridley Scott"], correct: 1, topic: "Cine" },
+              { q: "¿Qué emperador romano construyó un famoso muro en Britania?", a: ["Julio César", "Augusto", "Adriano", "Nerón"], correct: 2, topic: "Historia" },
+              { q: "¿Cuál es la velocidad de la luz?", a: ["300,000 km/s", "150,000 km/s", "450,000 km/s", "100,000 km/s"], correct: 0, topic: "Ciencia" }
+            ],
+            2: [
+              { q: "¿En qué año terminó la República Romana?", a: ["44 a.C.", "27 a.C.", "14 d.C.", "476 d.C."], correct: 1, topic: "Historia" },
+              { q: "¿Cuál es el punto de congelación del agua en Celsius?", a: ["-10°C", "0°C", "10°C", "32°C"], correct: 1, topic: "Ciencia" },
+              { q: "¿Qué director es conocido por 'Inception'?", a: ["Quentin Tarantino", "Christopher Nolan", "James Cameron", "Denis Villeneuve"], correct: 1, topic: "Cine" },
+              { q: "¿Qué general romano cruzó el Rubicón?", a: ["Pompeyo", "Craso", "Julio César", "Marco Antonio"], correct: 2, topic: "Historia" },
+              { q: "¿Qué planeta es conocido como el Planeta Rojo?", a: ["Venus", "Júpiter", "Marte", "Saturno"], correct: 2, topic: "Ciencia" }
+            ],
+            3: [
+              { q: "¿En qué año cayó el Imperio Romano de Occidente?", a: ["410 d.C.", "455 d.C.", "476 d.C.", "500 d.C."], correct: 2, topic: "Historia" },
+              { q: "¿Cuál es la estrella más cercana a la Tierra?", a: ["Alpha Centauri", "Sirio", "El Sol", "Proxima Centauri"], correct: 2, topic: "Ciencia" },
+              { q: "¿Quién dirigió '2001: Odisea del Espacio'?", a: ["George Lucas", "Stanley Kubrick", "Steven Spielberg", "Ridley Scott"], correct: 1, topic: "Cine" },
+              { q: "¿Cuál era el nombre romano del Coliseo?", a: ["Circus Maximus", "Forum Romanum", "Anfiteatro Flavio", "Panteón"], correct: 2, topic: "Historia" },
+              { q: "¿Cuántos planetas hay en nuestro sistema solar?", a: ["7", "8", "9", "10"], correct: 1, topic: "Ciencia" }
+            ]
+          };
+
+          const candyPositions = {
+            1: [15, 30, 45, 60, 75],
+            2: [20, 35, 50, 65, 80],
+            3: [18, 33, 48, 63, 78]
+          };
+
+          const levelInfo = {
+            1: { name: "Playa de Michoacán", bg: "from-sky-400 via-blue-300 to-yellow-200" },
+            2: { name: "Pista de Hielo en Nueva Zelanda", bg: "from-cyan-200 via-blue-100 to-white" },
+            3: { name: "Espacio Exterior", bg: "from-indigo-950 via-purple-900 to-black" }
+          };
+
+          useEffect(() => {
+            if (isMusicPlaying && audioRef.current) {
+              audioRef.current.play().catch(e => console.log("Audio play failed:", e));
+            } else if (audioRef.current) {
+              audioRef.current.pause();
+            }
+          }, [isMusicPlaying]);
+
+          // Control táctil mejorado
+          const handleTouchStart = (e) => {
+            if (showQuestion) return;
+            touchStartX.current = e.touches[0].clientX;
+          };
+
+          const handleTouchMove = (e) => {
+            if (showQuestion) return;
+            e.preventDefault();
+            const touchX = e.touches[0].clientX;
+            const screenWidth = window.innerWidth;
+            const newPos = (touchX / screenWidth) * 90;
+            setChrisPosition(Math.max(5, Math.min(85, newPos)));
+          };
+
+          const moveChris = (direction) => {
+            setChrisPosition(prev => {
+              const newPos = direction === 'right' ? prev + 8 : prev - 8;
+              return Math.max(5, Math.min(85, newPos));
+            });
+          };
+
+          useEffect(() => {
+            if (gameState === 'playing') {
+              const candyPos = candyPositions[currentLevel];
+              for (let i = 0; i < candyPos.length; i++) {
+                if (!answeredCandies.includes(i) && 
+                    Math.abs(chrisPosition - candyPos[i]) < 6) {
+                  setCurrentCandy(i);
+                  setShowQuestion(true);
+                  break;
+                }
+              }
+            }
+          }, [chrisPosition, gameState, currentLevel, answeredCandies]);
+
+          const startGame = () => {
+            setGameState('playing');
+            setCurrentLevel(1);
+            setAnsweredCandies([]);
+            setChrisPosition(10);
+            setIsMusicPlaying(true);
+          };
+
+          const handleAnswer = (answerIndex) => {
+            const correct = questions[currentLevel][currentCandy].correct === answerIndex;
+            
+            if (correct) {
+              setFeedbackMessage('¡Correcto! � +1 Luneta!');
+              setShowFeedback(true);
+              setCandiesCollected(prev => prev + 1);
+              setAnsweredCandies(prev => [...prev, currentCandy]);
+              
+              setTimeout(() => {
+                setShowFeedback(false);
+                setShowQuestion(false);
+                setCurrentCandy(null);
+                
+                if (answeredCandies.length + 1 === 5) {
+                  if (currentLevel < 3) {
+                    setGameState('levelComplete');
+                  } else {
+                    setGameState('ending');
+                  }
+                }
+              }, 1500);
+            } else {
+              setFeedbackMessage('¡Incorrecto! Intenta de nuevo');
+              setShowFeedback(true);
+              setTimeout(() => setShowFeedback(false), 1500);
+            }
+          };
+
+          const nextLevel = () => {
+            setCurrentLevel(prev => prev + 1);
+            setAnsweredCandies([]);
+            setChrisPosition(10);
+            setGameState('playing');
+          };
+
+          const ArrowLeft = () => (
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path d="M19 12H5M12 19l-7-7 7-7"/>
+            </svg>
+          );
+
+          const ArrowRight = () => (
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
+              <path d="M5 12h14M12 5l7 7-7 7"/>
+            </svg>
+          );
+
+          const Volume2 = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"/>
+            </svg>
+          );
+
+          const VolumeX = () => (
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+              <line x1="23" y1="9" x2="17" y2="15"/>
+              <line x1="17" y1="9" x2="23" y2="15"/>
+            </svg>
+          );
+
+          if (gameState === 'intro') {
+            return (
+              <div className="w-full h-screen bg-gradient-to-br from-orange-500 to-pink-600 flex items-center justify-center p-4">
+                <div className="text-center text-white max-w-lg">
+                  <h1 className="text-4xl md:text-6xl font-bold mb-4">🎂 Aventura de Cumpleaños de Chris 🎂</h1>
+                  <div className="bg-white bg-opacity-20 backdrop-blur p-6 rounded-lg mb-6">
+                    <p className="text-xl md:text-2xl mb-4">¡Felices 37 años, Chris!</p>
+                    <p className="text-base md:text-lg mb-4">Camina con Chris y Mushu por tres mundos increíbles. Encuentra las lunetas y responde las preguntas.</p>
+                    <div className="bg-yellow-300 text-gray-800 p-4 rounded-lg mb-4">
+                      <p className="font-bold text-sm md:text-base">📱 Control Móvil:</p>
+                      <p className="text-sm md:text-base">Arrastra el dedo o usa las flechas</p>
+                    </div>
+                    <p className="text-lg md:text-xl font-bold mb-1">🏖️ Nivel 1: Playa de Michoacán</p>
+                    <p className="text-lg md:text-xl font-bold mb-1">⛸️ Nivel 2: Nueva Zelanda</p>
+                    <p className="text-lg md:text-xl font-bold mb-4">🚀 Nivel 3: Espacio Exterior</p>
+                  </div>
+                  <button 
+                    onClick={startGame}
+                    className="bg-white text-orange-600 px-8 py-3 md:px-12 md:py-4 rounded-full text-xl md:text-2xl font-bold hover:bg-orange-100 transition transform active:scale-95"
+                  >
+                    ¡Comenzar Aventura! 🎮
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
+          if (gameState === 'playing') {
+            const level = levelInfo[currentLevel];
+            const candyPos = candyPositions[currentLevel];
+            
+            return (
+              <div 
+                className={`w-full h-screen bg-gradient-to-br ${level.bg} relative overflow-hidden`}
+                onTouchStart={handleTouchStart}
+                onTouchMove={handleTouchMove}
+              >
+                <audio ref={audioRef} loop>
+                  <source src="https://cdnjs.cloudflare.com/ajax/libs/soundmanager2/2.97a.20150601/demo/mpc/audio/CHINA_1.mp3" type="audio/mpeg" />
+                </audio>
+
+                <button 
+                  onClick={() => setIsMusicPlaying(!isMusicPlaying)}
+                  className="absolute top-3 right-3 bg-white bg-opacity-50 p-2 md:p-3 rounded-full hover:bg-opacity-70 transition z-50 active:scale-95"
+                >
+                  {isMusicPlaying ? <Volume2 /> : <VolumeX />}
+                </button>
+
+                <div className="absolute top-3 left-3 bg-white bg-opacity-90 p-3 md:p-4 rounded-lg shadow-lg text-sm md:text-base">
+                  <h2 className="text-base md:text-xl font-bold mb-1">{level.name}</h2>
+                  <p className="text-sm md:text-lg">� Lunetas: {candiesCollected}/5</p>
+                </div>
+
+                <div className="absolute bottom-4 left-1/2 transform -translate-x-1/2 flex gap-4 z-40">
+                  <button 
+                    onClick={() => moveChris('left')}
+                    className="bg-white bg-opacity-80 p-3 md:p-4 rounded-full hover:bg-opacity-100 transition shadow-lg active:scale-95 active:bg-orange-200"
+                  >
+                    <ArrowLeft />
+                  </button>
+                  <button 
+                    onClick={() => moveChris('right')}
+                    className="bg-white bg-opacity-80 p-3 md:p-4 rounded-full hover:bg-opacity-100 transition shadow-lg active:scale-95 active:bg-orange-200"
+                  >
+                    <ArrowRight />
+                  </button>
+                </div>
+
+                <div className="absolute bottom-0 left-0 right-0 h-32 md:h-48 bg-gradient-to-t from-yellow-600 to-yellow-400 opacity-80" 
+                     style={{display: currentLevel === 1 ? 'block' : 'none'}} />
+                <div className="absolute bottom-0 left-0 right-0 h-32 md:h-48 bg-gradient-to-t from-blue-300 to-blue-100 opacity-80" 
+                     style={{display: currentLevel === 2 ? 'block' : 'none'}} />
+
+                {currentLevel === 1 && (
+                  <>
+                    <div className="absolute bottom-36 md:bottom-52 right-10 md:right-20 text-6xl md:text-9xl">🐢</div>
+                    <div className="absolute bottom-40 md:bottom-56 left-1/4 text-5xl md:text-8xl">🐢</div>
+                    <div className="absolute top-20 md:top-32 left-5 md:left-10 text-4xl md:text-6xl">🌴</div>
+                    <div className="absolute top-16 md:top-28 right-5 md:right-10 text-4xl md:text-6xl">🌴</div>
+                    <div className="absolute top-8 md:top-10 left-1/3 text-5xl md:text-7xl">☀️</div>
+                  </>
+                )}
+
+                {currentLevel === 2 && (
+                  <>
+                    <div className="absolute top-20 left-10 text-3xl md:text-4xl animate-pulse">❄️</div>
+                    <div className="absolute top-40 right-20 text-3xl md:text-4xl animate-pulse">❄️</div>
+                    <div className="absolute top-60 left-1/3 text-3xl md:text-4xl animate-pulse">❄️</div>
+                    <div className="absolute bottom-36 md:bottom-52 right-1/4 text-4xl md:text-5xl">🏔️</div>
+                    <div className="absolute bottom-36 md:bottom-52 left-1/4 text-4xl md:text-5xl">🏔️</div>
+                  </>
+                )}
+
+                {currentLevel === 3 && (
+                  <>
+                    <div className="absolute top-20 left-20 text-4xl md:text-5xl animate-pulse">⭐</div>
+                    <div className="absolute top-40 right-20 text-3xl md:text-4xl animate-pulse">✨</div>
+                    <div className="absolute top-60 left-1/3 text-5xl md:text-6xl">🌍</div>
+                    <div className="absolute top-1/3 left-10 text-5xl md:text-6xl">🌙</div>
+                    <div className="absolute top-1/4 right-1/4 text-2xl md:text-3xl animate-pulse">💫</div>
+                  </>
+                )}
+
+                {candyPos.map((pos, idx) => (
+                  !answeredCandies.includes(idx) && (
+                    <div 
+                      key={idx}
+                      className="absolute bottom-36 md:bottom-52 text-4xl md:text-6xl transition-all duration-300"
+                      style={{ left: `${pos}%` }}
+                    >
+                      �
+                    </div>
+                  )
+                ))}
+
+                <div 
+                  className="absolute bottom-40 md:bottom-56 transition-all duration-200"
+                  style={{ left: `${chrisPosition}%` }}
+                >
+                  <div className="flex flex-col items-center">
+                    <div className="text-5xl md:text-7xl mb-1 md:mb-2">🧔</div>
+                    <div className="bg-white bg-opacity-80 px-2 py-0.5 md:px-3 md:py-1 rounded-full text-xs md:text-sm font-bold">Chris</div>
+                  </div>
+                </div>
+
+                <div 
+                  className="absolute bottom-40 md:bottom-56 transition-all duration-200"
+                  style={{ left: `${chrisPosition - 10}%` }}
+                >
+                  <div className="flex flex-col items-center">
+                    <div className="text-3xl md:text-5xl mb-1 md:mb-2">🐕</div>
+                    <div className="bg-white bg-opacity-80 px-1.5 py-0.5 md:px-2 md:py-1 rounded-full text-xs font-bold">Mushu</div>
+                  </div>
+                </div>
+
+                {showQuestion && currentCandy !== null && (
+                  <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center z-30 p-4">
+                    <div className="bg-white p-4 md:p-8 rounded-2xl shadow-2xl max-w-lg w-full max-h-[90vh] overflow-y-auto">
+                      <div className="text-center mb-4 md:mb-6">
+                        <div className="text-5xl md:text-8xl mb-2 md:mb-4">�</div>
+                        <p className="text-sm md:text-base text-gray-600 italic">¡Encontraste una luneta! Responde:</p>
+                      </div>
+                      
+                      <div className="mb-3 md:mb-4 text-center">
+                        <span className="bg-purple-500 text-white px-3 py-1 rounded-full text-xs md:text-sm font-bold">
+                          {questions[currentLevel][currentCandy].topic}
+                        </span>
+                      </div>
+                      
+                      <h3 className="text-lg md:text-2xl font-bold mb-4 md:mb-6 text-center">
+                        {questions[currentLevel][currentCandy].q}
+                      </h3>
+                      
+                      <div className="grid grid-cols-1 gap-2 md:gap-3">
+                        {questions[currentLevel][currentCandy].a.map((answer, idx) => (
+                          <button
+                            key={idx}
+                            onClick={() => handleAnswer(idx)}
+                            className="bg-gradient-to-r from-orange-500 to-pink-600 text-white p-3 md:p-4 rounded-lg text-base md:text-lg font-semibold hover:from-orange-600 hover:to-pink-700 transition active:scale-95"
+                          >
+                            {answer}
+                          </button>
+                        ))}
+                      </div>
+
+                      {showFeedback && (
+                        <div className={`mt-4 md:mt-6 p-3 md:p-4 rounded-lg text-center font-bold text-base md:text-lg ${
+                          feedbackMessage.includes('Correcto') ? 'bg-green-500 text-white' : 'bg-red-500 text-white'
+                        }`}>
+                          {feedbackMessage}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            );
+          }
+
+          if (gameState === 'levelComplete') {
+            return (
+              <div className="w-full h-screen bg-gradient-to-br from-green-400 to-blue-500 flex items-center justify-center p-4">
+                <div className="text-center text-white max-w-lg">
+                  <h1 className="text-4xl md:text-6xl font-bold mb-4 md:mb-6">🎉 ¡Nivel {currentLevel} Completado! 🎉</h1>
+                  <div className="bg-white bg-opacity-20 backdrop-blur p-6 md:p-8 rounded-lg mb-6">
+                    <p className="text-2xl md:text-3xl mb-3 md:mb-4">¡Excelente trabajo, Chris!</p>
+                    <p className="text-xl md:text-2xl mb-4 md:mb-6">¡Recolectaste todas las lunetas! 🬬��</p>
+                    <p className="text-lg md:text-xl mb-2">Siguiente nivel:</p>
+                    <p className="text-2xl md:text-3xl font-bold">{levelInfo[currentLevel + 1].name}</p>
+                  </div>
+                  <button 
+                    onClick={nextLevel}
+                    className="bg-white text-green-600 px-8 py-3 md:px-12 md:py-4 rounded-full text-xl md:text-2xl font-bold hover:bg-green-100 transition active:scale-95"
+                  >
+                    ¡Continuar Aventura! 🚀
+                  </button>
+                </div>
+              </div>
+            );
+          }
+
+          if (gameState === 'ending') {
+            return (
+              <div className="w-full h-screen bg-gradient-to-br from-pink-500 to-purple-600 flex items-center justify-center p-4 overflow-y-auto">
+                <div className="text-center text-white max-w-2xl my-8">
+                  <h1 className="text-4xl md:text-6xl font-bold mb-4 md:mb-6">🎊 ¡Felicidades! 🎊</h1>
+                  <div className="bg-white bg-opacity-20 backdrop-blur p-6 md:p-8 rounded-lg mb-6 md:mb-8">
+                    <p className="text-2xl md:text-3xl mb-4 md:mb-6">¡Chris, completaste los 3 niveles!</p>
+                    <p className="text-3xl md:text-4xl mb-6 md:mb-8">� 15 Lunetas Recolectadas! �</p>
+                    
+                    <div className="my-6 md:my-8">
+                      <div className="text-4xl md:text-5xl mb-3 md:mb-4">👩</div>
+                      <p className="text-xl md:text-2xl font-bold mb-2">Un mensaje de Pasta de Dientes:</p>
+                    </div>
+
+                    <div className="bg-white text-gray-800 p-6 md:p-8 rounded-xl shadow-2xl text-left">
+                      <p className="text-lg md:text-xl leading-relaxed mb-3 md:mb-4">
+                        <span className="font-bold text-pink-600">Te amo, Chris.</span>
+                      </p>
+                      <p className="text-lg md:text-xl leading-relaxed mb-3 md:mb-4">
+                        Nunca dejes ir tus sueños. Haz tu deseo de viajar realidad — esta vez, para ti.
+                      </p>
+                      <p className="text-lg md:text-xl leading-relaxed mb-3 md:mb-4">
+                        Eres muy romántico y siempre te admiraré, pero recuerda: tienes que ponerte a ti primero.
+                      </p>
+                      <p className="text-xl md:text-2xl font-bold text-center text-orange-600 mt-4 md:mt-6">
+                        ¡Feliz Cumpleaños! 🎂🎉
+                      </p>
+                      <p className="text-right text-base md:text-lg mt-3 md:mt-4 italic text-gray-600">— Pasta de Dientes 💕</p>
+                    </div>
+                  </div>
+                  
+                  <button 
+                    onClick={() => {
+                      setGameState('intro');
+                      setCurrentLevel(1);
+                      setAnsweredCandies([]);
+                      setCandiesCollected(0);
+                      setChrisPosition(10);
+                    }}
+                    className="bg-white text-purple-600 px-8 py-3 md:px-12 md:py-4 rounded-full text-xl md:text-2xl font-bold hover:bg-purple-100 transition active:scale-95"
+                  >
+                    ¡Jugar de Nuevo! 🎮
+                  </button>
+                </div>
+              </div>
+            );
+          }
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<ChrisBirthdayGame />);
+    </script>
+</body>
+</html>
